@@ -5,6 +5,7 @@ LWSv1.Rproj
 analysis/R/figures/
 analysis/R/_cache/
 analysis/_reports/
+thesis/data_snapshot/
 
 # Byte-compiled / optimized files
 __pycache__/

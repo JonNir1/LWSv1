@@ -178,19 +178,24 @@ fixation-to-visit merging logic. If you find yourself needing to re-run the pipe
 stop and ask first. That almost certainly means you're solving a problem that's already solved upstream, and I can
 provide the data you need without you having to re-run the pipeline.<br>
 
-You'll get four pickled `pandas.DataFrame`s, listed below. `icons` and `eye_movements` are the lab's standard
-pipeline output (stage 1), already concatenated across subjects/trials. `identifications` and `visits` are **not**
-part of that standard output — they're computed fresh from `icons`/`eye_movements` in under a minute, using
-researcher-chosen thresholds (mainly how close a fixation must be to a target to count as "on it," and how big a
-time gap is allowed before two on-target fixations count as separate visits). Rather than have you regenerate them
-yourself, I'll hand you a **one-time frozen snapshot** of both, built with fixed threshold values so your numbers
-stay reproducible across your whole thesis.
+You'll get five pickled `pandas.DataFrame`s, listed below, in a `data_snapshot/` folder alongside a
+`student_loader.py` (read them with `load_snapshot("path/to/data_snapshot")`, no other dependency needed) and a
+`PROVENANCE.md` recording exactly how the snapshot was built. `icons` and `eye_movements` are the lab's standard
+pipeline output (stage 1), already concatenated across subjects/trials and pre-filtered to the dominant eye and
+non-outlier events (the lab's own default view — you don't need to filter either of these yourself).
+`identifications`, `visits`, and `metadata` are **not** part of that standard output — they're computed fresh from
+`icons`/`eye_movements` in under a minute, using researcher-chosen thresholds (mainly how close a fixation must be
+to a target to count as "on it," how big a time gap is allowed before two on-target fixations count as separate
+visits, and what counts as a usable trial). Rather than have you regenerate them yourself, I'll hand you a
+**one-time frozen snapshot** of all three, built with fixed threshold values (`thesis/scripts/build_snapshot.py`,
+committed alongside this doc) so your numbers stay reproducible across your whole thesis.
 
 > Note to future-me / whoever reads this later: this is a deliberate simplicity-over-correctness call, not an
-> oversight. The downside is that her `identifications.pkl`/`visits.pkl` won't automatically pick up any future
-> pipeline bugfix (see `CODE_REVIEW.md`, which is actively tracking open issues) or threshold change — they're a
-> snapshot, not a live view. If something upstream changes in a way that matters for her results, I'll regenerate
-> and hand her fresh files; she shouldn't need to do this herself, and doesn't need to know how.
+> oversight. The downside is that her `identifications.pkl`/`visits.pkl`/`metadata.pkl` won't automatically pick up
+> any future pipeline bugfix (see `CODE_REVIEW.md`, which is actively tracking open issues) or threshold change —
+> they're a snapshot, not a live view. If something upstream changes in a way that matters for her results, I'll
+> re-run `build_snapshot.py` and hand her a fresh folder; she shouldn't need to do this herself, and doesn't need
+> to know how.
 
 Join keys are noted per table — nothing needs a custom merge function, plain `pd.merge` on the listed columns is
 enough.
@@ -261,11 +266,29 @@ One row per target-visit (a run of consecutive on-target fixations from one eye)
 - `num_fixs_to_strip`: int/float; as above, evaluated at the visit's last fixation
 - `num_fixations`, `num_outlier_fixations`: int; how many fixations make up the visit, and how many of those are
   flagged as outliers
+- `is_lws`, `is_target_return`, `is_identification`: bool; this is §4's classification, computed for you.
+  `is_identification` is the one label that doesn't exist natively in the pipeline (only `is_lws`/`is_target_return`
+  do) — it's derived as "the visit's time span contains its target's identification moment, in a valid trial, on
+  target" (i.e. neither `is_lws`-eligible-before nor a target-return-after). All three are mutually exclusive for a
+  valid, on-target visit; a visit can be none of the three (e.g. `is_lws`'s extra criteria — not too close to
+  trial end, not right after glancing at the exemplar strip — excluded it, or the trial itself isn't valid).
 
-Note there's no ready-made `identification` / `lws_miss` / `target_return` label column on this table — you'll
-derive that yourself from `visits` + `identifications` (§4 of the Background walks through the logic: compare a
-visit's time span to its target's identification time). Worth knowing before you do: fixation-level and visit-level
-versions of this classification can genuinely disagree for a fixation sitting right at the boundary of a visit —
-this is a real property of the data, not something you're doing wrong. See `CODE_REVIEW.md` M18 if you want the
-full mechanism; the short version is: classify at whichever grain (fixation or visit) matches your actual analysis,
-and don't expect the two to always agree at the margins.
+Worth knowing: fixation-level and visit-level versions of this classification can genuinely disagree for a fixation
+sitting right at the boundary of a visit — this is a real property of the data (see `CODE_REVIEW.md` M18), not
+something you're doing wrong. It doesn't affect this table (everything here is visit-grain), but matters if you
+ever pull in fixation-level classification separately.
+
+### metadata.pkl (frozen snapshot)
+One row per trial.
+- `subject`, `trial`, `block`: as above
+- `trial_category`: str; `COLOR` / `BW` / `NOISE`
+- `duration`: float; ms
+- `num_targets`, `num_distractors`, `num_actions`: int
+- `bad_actions`: bool
+- `gaze_coverage`: float; % valid samples for the dominant eye
+- `px2deg`: float; this subject's pixel-to-degrees-of-visual-angle conversion factor
+- `sex`, `hand`, `dominant_eye`: subject-level fields, repeated per trial
+- `is_valid_trial`: bool; the trial-inclusion verdict (gaze coverage, fixation rate, no disqualifying actions).
+  Only the bottom line is included, not the individual criteria — filter on this before drawing conclusions from
+  any trial-level aggregate, the same way `is_lws`/`is_target_return`/`is_identification` above already do
+  internally.
