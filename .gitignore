@@ -3,6 +3,7 @@
 LWSv1.Rproj
 *.csv
 analysis/R/figures/
+thesis/data_snapshot/
 
 # Byte-compiled / optimized files
 __pycache__/
