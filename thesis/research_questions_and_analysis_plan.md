@@ -58,28 +58,26 @@ Once EMs are detected, we can align them with target locations and subject respo
 2. **LWS Miss**: the subject fixated on a target but did not mark it (a _miss_).
 3. **Target-Return**: the subject returned to a target that was already identified earlier in the trial.
 
-> Note: a different type of _miss_ exists for targets that are never fixated at all, but those are not the focus of
-> this project.
+> Note: There's a different type of _miss_ - targets that were never fixated (and obviously, weren't identified) -
+> but those are not the focus of this project.
 
 This classification lets us analyze the subset of events (fixations/visits) that are located **on a target**, and 
 compare behaviors (and in the future, neural responses) that lead up to conscious identification, LWS misses, and
 target-returns. To do so, we can look at the event features themselves (e.g., fixation duration, number of fixations in
 a visit), or we can look at the gaze dynamics leading up to the event (e.g., saccade amplitude, scanpath entropy, 
 exploration/exploitation search strategy, etc.).<br>
-This is what your project will focus on.
+**This** is the focus of your project.
 
 ### 5. Additional Reading
 Here's a short (and not exhaustive) list of relevant literature to get you started.<br>
 I don't expect you to read all of these papers, but you should skim through their abstracts just to get a "feel" of
 what the research on the topic looks like. This is just a stepping stone to help you find your own literature.
-- [Nodine & Kundle, 1987](https://doi.org/10.1148/radiographics.7.6.3423330) - a seminal paper on visual search miss
-  errors in radiology.
-- [Godwin et al., 2015](https://doi.org/10.3758/s13423-014-0686-2) - measures LWS probability for different target
-  prevalences, and shows that LWS is not just a low-prevalence effect.
-- [Watson et al., 2010](https://doi.org/10.3758/PBR.17.4.543) - search strategies (exploration vs. exploitation) and
-  eye movements in visual search.
-- [Cain et al., 2013](https://doi.org/10.1080/13506285.2013.843627) and [Adamo et al., 2013](https://doi.org/10.1177/0956797613497970) -
-  two papers on the "Satisfaction of Search" phenomenon, which is related to LWS misses.
+- [Nodine & Kundle, 1987](https://doi.org/10.1148/radiographics.7.6.3423330) - a seminal paper on visual search miss errors in radiology.
+- [Godwin et al., 2015](https://doi.org/10.3758/s13423-014-0686-2) - measures LWS probability for different target prevalences, and shows that LWS
+  is not just a low-prevalence effect.
+- [Watson et al., 2010](https://doi.org/10.3758/PBR.17.4.543) - search strategies (exploration vs. exploitation) and eye movements in visual search.
+- [Cain et al., 2013](https://doi.org/10.1080/13506285.2013.843627) and [Adamo et al., 2013](https://doi.org/10.1177/0956797613497970) - two papers on the "Satisfaction of Search" phenomenon,
+  which is related to LWS misses.
 
 > Note: most of the existing literature on visual search misses examines target-fixations _given_ a miss
 > (in mathematical notation, $P[\text{fixation}|\text{miss}]$). This is a different question than what we are asking
@@ -163,50 +161,65 @@ Rough, not a contract — adjust as you learn how fast things actually go.
 
 
 ### A Note on Scope
-If, after reading and playing with the data, Tier 1 turns out to not show anything, that's a valid outcome
+If, after reading and playing with the data, Tier 1/2 turn out to not show anything, that's a valid outcome
 to write up - this is **not a failure**! A null result here (no measurable gaze difference between misses, hits, and
 returns) is itself informative about where the LWS effect actually originates (e.g., pointing more toward
 recognition/decision-level factors than pre-attentive scanning or scan-path dynamics). Don't panic and start
-ad-hoc fishing across every feature if the first analysis is null; go back to the literature and pick the next
-feature deliberately.
+ad-hoc fishing across every feature if the first analysis is null; we'll go back to the literature/sketchpad and pick
+the next feature deliberately.
 
 ---
 
 ## Existing Data
 The raw data has already been pre-processed, so you don't need to touch the eye-movement detection pipeline or the
-fixation-to-visit merging logic. If you find yourself needing to re-run the pipeline or touch the raw gaze data -
-stop and ask first. That almost certainly means you're solving a problem that's already solved upstream, and I can
-provide the data you need without you having to re-run the pipeline.<br>
+fixation-to-visit merging logic. If you find yourself missing some data, let me know - I might have already extracted
+it, or otherwise I'll explain how you can derive it yourself.
 
-You'll get five pickled `pandas.DataFrame`s, listed below, in a `data_snapshot/` folder alongside a
-`student_loader.py` (read them with `load_snapshot("path/to/data_snapshot")`, no other dependency needed) and a
-`PROVENANCE.md` recording exactly how the snapshot was built. `icons` and `eye_movements` are the lab's standard
-pipeline output (stage 1), already concatenated across subjects/trials and pre-filtered to the dominant eye and
-non-outlier events (the lab's own default view — you don't need to filter either of these yourself).
-`identifications`, `visits`, and `metadata` are **not** part of that standard output — they're computed fresh from
-`icons`/`eye_movements` in under a minute, using researcher-chosen thresholds (mainly how close a fixation must be
-to a target to count as "on it," how big a time gap is allowed before two on-target fixations count as separate
-visits, and what counts as a usable trial). Rather than have you regenerate them yourself, I'll hand you a
-**one-time frozen snapshot** of all three, built with fixed threshold values (`thesis/scripts/build_snapshot.py`,
-committed alongside this doc) so your numbers stay reproducible across your whole thesis.
+### Generating the Data
+You will get five tables (`pandas.DataFrame`s) generated using a Python script (`build_snapshot.py`). Each table is
+stored in its own `.pkl` file, under the `data_snapshot/` directory. To load the tables, simply use the Python script
+`student_loader.py` (call it be running `loat_snapshot(path/to/data_snapshot`)), which reads the files and loads the
+data into memory.<br>
+The `PROVENANCE.md` file lists the parameters used to generate those tables, so we can re-derive them whenever we need.
+It also includes very basic summary of the data tables, so you can verify the loaded tables match the expected size/shape.<br>
+Each table holds information about a different aspect of the experiment (see details below). However, all of them are
+concatenated across subjects and trials (`subject` and `trial` accessor, respectively). This makes it simple to get
+cross-table information for a specific $(\text{subject}_{i}, \text{trial}_{j})$ pair (using `pd.merge` or `pd.join`).
+Other selectors are listed below for each table.
 
-> Note to future-me / whoever reads this later: this is a deliberate simplicity-over-correctness call, not an
-> oversight. The downside is that her `identifications.pkl`/`visits.pkl`/`metadata.pkl` won't automatically pick up
-> any future pipeline bugfix (see `CODE_REVIEW.md`, which is actively tracking open issues) or threshold change —
-> they're a snapshot, not a live view. If something upstream changes in a way that matters for her results, I'll
-> re-run `build_snapshot.py` and hand her a fresh folder; she shouldn't need to do this herself, and doesn't need
-> to know how.
+> Note: because these tables are a _frozen_ snapshot of the data, any changes to the pre-processing pipeline will not
+> affect these files. This means important changes made upstream need to be followed by re-deriving the tables using
+> a fresh `build_snapshot.py` call.
 
+
+
+
+<br><br>
+All of the tables are concatenated across subjects and trials (`subject` and `trial` accessor, respectively). I also
+filtered out data from subjects' non-dominant eye (we record both eye, but only process data from a subject's "better"
+eye). Let me know if you want these data as well.
 Join keys are noted per table — nothing needs a custom merge function, plain `pd.merge` on the listed columns is
 enough.
 
+### metadata.pkl (frozen snapshot)
+One row per `(subject, trial)`.<br>
+Table columns:
+- `subject`, `trial`: as above
+- `block`: int; trials are divided to blocks of 10, each block shares the `trial_category`
+- `trial_category`: str; `COLOR` / `BW` / `NOISE`
+- `duration`: float; ms
+- `num_targets`, `num_distractors`, `num_actions`: int
+- `bad_actions`: bool; whether the subject performed a "bad" action during the trial (indicates a possible technical error)
+- `gaze_coverage`: float; % valid samples for the dominant eye
+- `px2deg`: float; this subject's pixel-to-DVA conversion factor
+- `sex`, `hand`, `dominant_eye`: subject-level fields, repeated per trial
+- `is_valid_trial`: bool; the trial-inclusion verdict (gaze coverage, fixation rate, no disqualifying actions).
+
 ### icons.pkl
-One row per icon per trial — **all 180 grid positions**, not just the targets. Use this instead of filtering to
-targets yourself: it also gives you distractor icon locations/categories, which you may want for features like
-"how many icons did the subject scan."
+One row per `(subject, trial, icon)` listing all 180 grid positions, not just the trial's targets.<br>
+Table columns:
 - `subject`, `trial`: as elsewhere
-- `icon`: str; stable identifier (`"icon37"`, etc.) — a flat row-major index into the 10x18 grid. This is the same
-  identifier used as `target` everywhere else (`icons.loc[icons.is_target]`, renamed).
+- `icon`: str; stable identifier (`"icon37"`, etc.) — a flat row-major index into the 10x18 grid.
 - `x`, `y`: float; pixel location of the icon's center
 - `angle`: float; the image's jitter angle, in degrees
 - `category`: str; one of the six icon categories (§2 of the Background)
@@ -214,48 +227,46 @@ targets yourself: it also gives you distractor icon locations/categories, which 
 - `is_target`: bool; whether this icon is one of the trial's targets
 
 ### eye_movements.pkl
-One row per detected eye-movement event (fixation, saccade, or blink), per `(subject, trial, eye)`, in
-chronological order. This is what makes Tier 1's "saccade leading up to a visit" and Tier 2's pre-visit window
-analyses possible without you re-deriving saccade geometry from raw gaze coordinates yourself.
+One row per `(subject, trial, eye, event)` listing the detected eye-movement events in chronological order. Note that
+we recorded both subjects' eyes, but here I filtered out data from the non-dominant eyes (let me know if you want it).<br>
+Table columns:
 - `subject`, `trial`: as above
-- `eye`: str; `left` or `right`
+- `eye`: str; `left` or `right` - each subject should have only one eye (their dominant one)
 - `event`: int; running index of the event among **all** events (fixations + saccades + blinks interleaved) from
   this eye during the trial. Consecutive events are (almost always) adjacent `event` ids — e.g. the saccade landing
-  on a fixation is usually at `event - 1`.
-- `event_type`: categorical; `FIXATION` / `SACCADE` / `BLINK` — filter to what you need. **Anything that counts
-  fixations must filter on this first**: the table is roughly 2x the row count fixation-only tables used to be.
-- `start_time`, `end_time`, `duration`, `to_trial_end`: float; ms, relative to trial onset (`to_trial_end` is time
-  remaining, not elapsed)
-- `x`, `y`: float; the position the eye was holding — **fixations only**, NaN otherwise. A saccade's mean position
-  is a point crossed at speed, not held, so it isn't written here.
-- `start_x`, `start_y`, `end_x`, `end_y`: float; pixel coordinates of the event's start/end — present for every
-  row, only meaningful for saccades (a saccade's actual geometry; use these for "where did this saccade land")
+  on a fixation is usually at the fixation's `event - 1`
+- `event_type`: categorical; `FIXATION` / `SACCADE` / `BLINK` — filter to what you nee.
+- `start_time`, `end_time`: float; ms, time from experiment onset
+- `duration`: float; ms, time from trial onset
+- `to_trial_end`: float; ms, time remaining until the end of the trial
+- `x`, `y`: float; the position the eye was holding — **fixations only**, NaN otherwise
 - `std_x`, `std_y`, `dispersion`, `ellipse_area`: float; spatial spread of the event — present for every row,
   interpretable mainly for fixations (for a saccade these describe the movement, not stability)
+- `start_x`, `start_y`, `end_x`, `end_y`: float; pixel coordinates of the event's start/end — present for every
+  row, only meaningful for saccades (a saccade's actual geometry; use these for "where did this saccade land")
 - `distance`, `amplitude`: float; straight-line start-to-end displacement of the event, in px and DVA respectively.
   Near-zero for fixations; this is the saccade's amplitude for saccade rows.
 - `azimuth`: float; direction of that displacement, in degrees
 - `cumulative_distance`, `cumulative_amplitude`: float; total path length traveled during the event (px / DVA) —
   differs from `distance`/`amplitude` only if the path curves
-- `peak_velocity`, `median_velocity`, `min_velocity`: float; deg/s
+- `peak_velocity`, `median_velocity`, `min_velocity`: float; DVA/s
 - `is_outlier`, `outlier_reasons`: bool / list[str]
 - `num_fixs_to_strip`: int/float; fixations from this event until the next visit to the target-exemplar strip —
   **fixations only**, NaN otherwise, `inf` if the strip is never revisited again in the trial
 
-Note there is **no target-distance column here** — target distances aren't computed at this stage (they depend on
-the on-target threshold, a stage-2 research decision). They're what `identifications`/`visits` below already used
-to compute `distance_dva`/`weighted_distance_dva` for you.
-
 ### identifications.pkl (frozen snapshot)
-One row per target per trial — a real identification, or a synthetic row for a target never identified.
-- `subject`, `trial`, `target`: as above (`target` is the same `icon{i}` identifier as `icons.icon`)
-- `identification_category`: str; `hit`, `repeated_hit`, `false_alarm`, or `miss`
-- `time`, `to_trial_end`: float; ms — `time` is `inf` for `miss` rows (the target was never identified; this is
-  guaranteed, not just the common case, so `inf` reliably means "never")
-- `distance_px`, `distance_dva`: float; gaze-to-target distance at the moment of identification (`inf` for misses)
+One row per `(subject, trial, target)` — a real identification (a _hit_), or a synthetic row for a target never
+identified (a _miss_).<br>
+Table columns:
+- `subject`, `trial`, `target`: as above
+- `target`: the same `icon{i}` identifier from the `icons.icon` column
+- `identification_category`: str; `hit`, `repeated_hit`, `miss` or `false_alarm` (confusing a distractor as a target)
+- `time`: float; ms, time of identification from trial onset (`inf` for misses)
+- `to_trial_end`: float; ms, time remaining from identification to trial offset (`inf` for misses)
+- `distance_px`, `distance_dva`: float; distance between the target and the fixation at the moment of identification (`inf` for misses)
 
 ### visits.pkl (frozen snapshot)
-One row per target-visit (a run of consecutive on-target fixations from one eye), per `(subject, trial, target)`.
+One row per `(subject, trial, target, visit)`.
 - `subject`, `trial`, `eye`, `target`: as above
 - `visit`: int; visit id, unique within `(subject, trial, eye, target)`
 - `event`: list[int]; the `eye_movements` event ids of the fixations that make up this visit
@@ -266,29 +277,15 @@ One row per target-visit (a run of consecutive on-target fixations from one eye)
 - `num_fixs_to_strip`: int/float; as above, evaluated at the visit's last fixation
 - `num_fixations`, `num_outlier_fixations`: int; how many fixations make up the visit, and how many of those are
   flagged as outliers
-- `is_lws`, `is_target_return`, `is_identification`: bool; this is §4's classification, computed for you.
-  `is_identification` is the one label that doesn't exist natively in the pipeline (only `is_lws`/`is_target_return`
-  do) — it's derived as "the visit's time span contains its target's identification moment, in a valid trial, on
-  target" (i.e. neither `is_lws`-eligible-before nor a target-return-after). All three are mutually exclusive for a
-  valid, on-target visit; a visit can be none of the three (e.g. `is_lws`'s extra criteria — not too close to
-  trial end, not right after glancing at the exemplar strip — excluded it, or the trial itself isn't valid).
+- `is_lws`, `is_target_return`, `is_identification`: bool; this is §4's classification, computed for you. All three are
+  mutually exclusive, and a visit can be none of the three (e.g. `is_lws`'s extra criteria — not too close to trial end,
+  not right after glancing at the exemplar strip — excluded it).
 
-Worth knowing: fixation-level and visit-level versions of this classification can genuinely disagree for a fixation
-sitting right at the boundary of a visit — this is a real property of the data (see `CODE_REVIEW.md` M18), not
-something you're doing wrong. It doesn't affect this table (everything here is visit-grain), but matters if you
-ever pull in fixation-level classification separately.
-
-### metadata.pkl (frozen snapshot)
-One row per trial.
-- `subject`, `trial`, `block`: as above
-- `trial_category`: str; `COLOR` / `BW` / `NOISE`
-- `duration`: float; ms
-- `num_targets`, `num_distractors`, `num_actions`: int
-- `bad_actions`: bool
-- `gaze_coverage`: float; % valid samples for the dominant eye
-- `px2deg`: float; this subject's pixel-to-degrees-of-visual-angle conversion factor
-- `sex`, `hand`, `dominant_eye`: subject-level fields, repeated per trial
-- `is_valid_trial`: bool; the trial-inclusion verdict (gaze coverage, fixation rate, no disqualifying actions).
-  Only the bottom line is included, not the individual criteria — filter on this before drawing conclusions from
-  any trial-level aggregate, the same way `is_lws`/`is_target_return`/`is_identification` above already do
-  internally.
+**Some notes:**
+1. You are given data from all trials. use `metadata.is_valid` to determine if a trial is valid or not. For some
+    analyses you may want to include invalid trials too (for example, when identifying exploration/exploitation
+    thresholds per-subject, it helps to have as much data as possible).
+2. Fixations are not classified as `identification`/`lws`/`target-return`, because there are two ways to apply this
+    classification: either we assign the same class a visit has to all its underlying classifications; or we apply the
+    same classification process we use for visits, to the individual fixation level. These two classification methods
+    _could disagree_, so we need to justify which one we use if we want to run any analysis on the fixation granularity.
