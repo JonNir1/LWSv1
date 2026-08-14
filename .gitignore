@@ -2,8 +2,8 @@
 .Rproj.user
 LWSv1.Rproj
 *.csv
+*.pkl
 analysis/R/figures/
-thesis/data_snapshot/
 
 # Byte-compiled / optimized files
 __pycache__/
