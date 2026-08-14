@@ -21,6 +21,8 @@ import config as cnfg
 from analysis.helpers.read_data import load_data
 from data_models.LWSEnums import SubjectActionCategoryEnum
 from pipeline.stage3_classify.event_classification import (
+    check_lws_criteria,
+    check_target_return_criteria,
     is_on_target,
     is_before_identification,
     is_after_identification,
@@ -35,6 +37,8 @@ VISIT_MERGING_TIME_THRESHOLD = 100.0
 IDENTIFICATION_ACTIONS = [SubjectActionCategoryEnum.MARK_AND_CONFIRM]
 MIN_GAZE_COVERAGE = 80
 MIN_FIXATION_RATE = 2
+MIN_MS_BEFORE_TRIAL_END = 1000
+MIN_FIXATIONS_FROM_STRIP = 3
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(_SCRIPT_DIR, "..", "data_snapshot")
@@ -53,7 +57,7 @@ def build() -> None:
     data = load_data(
         cnfg.OUTPUT_PATH,
         drop_bad_eye=True,
-        drop_outliers=True,
+        drop_outliers=False,  # keep outlier-flagged events in; she filters via `is_outlier`/`outlier_reasons` herself
         on_target_threshold_dva=ON_TARGET_THRESHOLD_DVA,
         visit_merging_time_threshold=VISIT_MERGING_TIME_THRESHOLD,
         identification_actions=IDENTIFICATION_ACTIONS,
@@ -63,33 +67,40 @@ def build() -> None:
 
     # visits + is_lws / is_target_return / is_identification
     #
-    # IMPORTANT: `is_lws`/`is_target_return` as stored in event_funnels are *cumulative through the trial-level
-    # criteria too* (build_funnels.py prepends trial criteria before event criteria, then takes a running AND
-    # across the whole row) - so both terminal columns silently already require `is_valid_trial`. Confirmed
-    # empirically: `on_target & after_identification` alone disagrees with `is_target_return` on 311/6831 visits,
-    # every one of them in an invalid trial. `is_identification` is derived to match that same convention
-    # (gated on is_valid_trial too), so all three columns mean "and it's in a valid trial" consistently - do not
-    # drop the `valid` term here even though `metadata.is_valid_trial` also exists separately.
+    # DELIBERATELY NOT gated on trial validity. `event_funnels["lws_visit"]["is_lws"]` (and target_return's
+    # equivalent) would be the obvious source, but build_funnels.py prepends the trial-level criteria before the
+    # event-level ones and takes one running cumulative AND across the whole row - so those stored terminal
+    # columns silently also require `is_valid_trial`, even though neither IS_LWS_CRITERIA nor
+    # IS_TARGET_RETURN_CRITERIA mentions it (see CODE_REVIEW.md L8; confirmed empirically there: 311/6831 visits
+    # differ, all of them in invalid trials). Until L8 is fixed upstream, this script calls
+    # check_lws_criteria/check_target_return_criteria directly - the same predicates, but with no trial-level
+    # term folded in - so classification here does not depend on trial validity at all. `metadata.is_valid_trial`
+    # is still provided separately for her to apply (or not) herself.
     visits = data.visits.copy()
     ident_time = identification_time_lookup(data.identifications)
-    valid = data.event_funnels["lws_visit"]["is_valid_trial"]
+    lws_crit = check_lws_criteria(
+        visits, data.identifications, ON_TARGET_THRESHOLD_DVA,
+        MIN_MS_BEFORE_TRIAL_END, MIN_FIXATIONS_FROM_STRIP, event_type="visit",
+    )
+    target_return_crit = check_target_return_criteria(
+        visits, data.identifications, ON_TARGET_THRESHOLD_DVA, event_type="visit",
+    )
     on_target = is_on_target(visits, ON_TARGET_THRESHOLD_DVA, event_type="visit")
     before = is_before_identification(visits, ident_time)
     after = is_after_identification(visits, ident_time)
-    visits["is_lws"] = data.event_funnels["lws_visit"]["is_lws"].to_numpy()
-    visits["is_target_return"] = data.event_funnels["target_return_visit"]["is_target_return"].to_numpy()
-    visits["is_identification"] = (valid & on_target & ~before & ~after).to_numpy()
+    visits["is_lws"] = lws_crit["is_lws"].to_numpy()
+    visits["is_target_return"] = target_return_crit["is_target_return"].to_numpy()
+    visits["is_identification"] = (on_target & ~before & ~after).to_numpy()
 
-    # sanity check: is_lws implies before; is_target_return == valid & on_target & after exactly; and
-    # {before, is_identification, after} partition the valid, on-target visits. Cheap guard so a broken build
-    # fails loudly rather than silently.
+    # sanity check: is_lws implies before; is_target_return == on_target & after exactly; and
+    # {before, is_identification, after} partition the on-target visits. Cheap guard so a broken build fails
+    # loudly rather than silently.
     assert (~visits["is_lws"] | before).all(), "is_lws must imply before_identification"
-    assert (visits["is_target_return"] == (valid & on_target & after)).all(), \
-        "is_target_return must equal valid & on_target & after_identification exactly"
+    assert (visits["is_target_return"] == (on_target & after)).all(), \
+        "is_target_return must equal on_target & after_identification exactly"
     partition_count = before.astype(int) + visits["is_identification"].astype(int) + after.astype(int)
-    subset = valid & on_target
-    assert (partition_count[subset] == 1).all(), \
-        "before/is_identification/after must partition the valid, on-target visits"
+    assert (partition_count[on_target] == 1).all(), \
+        "before/is_identification/after must partition the on-target visits"
 
     # metadata + is_valid_trial (bottom-line only, not the intermediate criteria)
     metadata = data.metadata.merge(
@@ -122,8 +133,13 @@ This is a one-time frozen snapshot, not a live view of the pipeline - see the "E
 | `identification_actions` | {[a.name for a in IDENTIFICATION_ACTIONS]} |
 | `min_gaze_coverage` | {MIN_GAZE_COVERAGE} |
 | `min_fixation_rate` | {MIN_FIXATION_RATE} |
+| `min_ms_before_trial_end` (LWS only) | {MIN_MS_BEFORE_TRIAL_END} |
+| `min_fixations_from_strip` (LWS only) | {MIN_FIXATIONS_FROM_STRIP} |
 | `drop_bad_eye` | True |
-| `drop_outliers` | True |
+| `drop_outliers` | False (outlier-flagged events are kept in; filter via `is_outlier`/`outlier_reasons` yourself) |
+
+`is_lws`/`is_target_return`/`is_identification` are computed independent of trial validity (see CODE_REVIEW.md L8) -
+they include visits from invalid trials. Use `metadata.is_valid_trial` yourself if you want to exclude those.
 
 ## Row counts
 
