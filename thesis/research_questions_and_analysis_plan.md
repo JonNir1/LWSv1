@@ -191,16 +191,6 @@ Other selectors are listed below for each table.
 > affect these files. This means important changes made upstream need to be followed by re-deriving the tables using
 > a fresh `build_snapshot.py` call.
 
-
-
-
-<br><br>
-All of the tables are concatenated across subjects and trials (`subject` and `trial` accessor, respectively). I also
-filtered out data from subjects' non-dominant eye (we record both eye, but only process data from a subject's "better"
-eye). Let me know if you want these data as well.
-Join keys are noted per table — nothing needs a custom merge function, plain `pd.merge` on the listed columns is
-enough.
-
 ### metadata.pkl (frozen snapshot)
 One row per `(subject, trial)`.<br>
 Table columns:
