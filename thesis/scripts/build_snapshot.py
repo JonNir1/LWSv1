@@ -18,11 +18,10 @@ import subprocess
 from datetime import date
 
 import config as cnfg
+import pipeline.config as pcfg
 from analysis.helpers.read_data import load_data
 from data_models.LWSEnums import SubjectActionCategoryEnum
 from pipeline.stage3_classify.event_classification import (
-    check_lws_criteria,
-    check_target_return_criteria,
     is_on_target,
     is_before_identification,
     is_after_identification,
@@ -32,13 +31,17 @@ from pipeline.stage3_classify.event_classification import (
 # Pinned thresholds - literal values, matching pipeline/config.py's defaults at the time this was written.
 # Do not replace with `import pipeline.config as pcfg; pcfg.ON_TARGET_THRESHOLD_DVA` etc: the whole point is that
 # this snapshot's numbers don't move if the lab's defaults do.
+#
+# The LWS-visit thresholds (time-to-trial-end, fixations-from-strip) are NOT pinnable the same way:
+# build_event_classification_funnel reads pcfg.DEFAULT_MIN_MS_BEFORE_TRIAL_END/DEFAULT_MIN_FIXATIONS_FROM_STRIP
+# live internally and has no override parameter for them. `pcfg` is imported below only to report the values
+# actually used in PROVENANCE.md, not to pin them - if the lab changes those two defaults, this snapshot's
+# is_lws counts will move on the next regeneration even though everything else here stays pinned.
 ON_TARGET_THRESHOLD_DVA = 1.75
 VISIT_MERGING_TIME_THRESHOLD = 100.0
 IDENTIFICATION_ACTIONS = [SubjectActionCategoryEnum.MARK_AND_CONFIRM]
 MIN_GAZE_COVERAGE = 80
 MIN_FIXATION_RATE = 2
-MIN_MS_BEFORE_TRIAL_END = 1000
-MIN_FIXATIONS_FROM_STRIP = 3
 
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(_SCRIPT_DIR, "..", "data_snapshot")
@@ -67,29 +70,20 @@ def build() -> None:
 
     # visits + is_lws / is_target_return / is_identification
     #
-    # DELIBERATELY NOT gated on trial validity. `event_funnels["lws_visit"]["is_lws"]` (and target_return's
-    # equivalent) would be the obvious source, but build_funnels.py prepends the trial-level criteria before the
-    # event-level ones and takes one running cumulative AND across the whole row - so those stored terminal
-    # columns silently also require `is_valid_trial`, even though neither IS_LWS_CRITERIA nor
-    # IS_TARGET_RETURN_CRITERIA mentions it (see CODE_REVIEW.md L8; confirmed empirically there: 311/6831 visits
-    # differ, all of them in invalid trials). Until L8 is fixed upstream, this script calls
-    # check_lws_criteria/check_target_return_criteria directly - the same predicates, but with no trial-level
-    # term folded in - so classification here does not depend on trial validity at all. `metadata.is_valid_trial`
-    # is still provided separately for her to apply (or not) herself.
+    # is_lws/is_target_return come straight from the stage-3 event funnels. They used to silently also require
+    # is_valid_trial (CODE_REVIEW.md L8), which this script worked around by calling
+    # check_lws_criteria/check_target_return_criteria directly instead of reading event_funnels - that workaround
+    # is gone now that L8 is fixed upstream (event funnels contain only event-level criteria; see
+    # pipeline/stage3_classify/build_funnels.py). is_identification has no funnel equivalent at all (the funnel
+    # code only distinguishes before/after identification, not "during"), so it's derived directly from the same
+    # predicates the funnels use internally.
     visits = data.visits.copy()
     ident_time = identification_time_lookup(data.identifications)
-    lws_crit = check_lws_criteria(
-        visits, data.identifications, ON_TARGET_THRESHOLD_DVA,
-        MIN_MS_BEFORE_TRIAL_END, MIN_FIXATIONS_FROM_STRIP, event_type="visit",
-    )
-    target_return_crit = check_target_return_criteria(
-        visits, data.identifications, ON_TARGET_THRESHOLD_DVA, event_type="visit",
-    )
     on_target = is_on_target(visits, ON_TARGET_THRESHOLD_DVA, event_type="visit")
     before = is_before_identification(visits, ident_time)
     after = is_after_identification(visits, ident_time)
-    visits["is_lws"] = lws_crit["is_lws"].to_numpy()
-    visits["is_target_return"] = target_return_crit["is_target_return"].to_numpy()
+    visits["is_lws"] = data.event_funnels["lws_visit"]["is_lws"].to_numpy()
+    visits["is_target_return"] = data.event_funnels["target_return_visit"]["is_target_return"].to_numpy()
     visits["is_identification"] = (on_target & ~before & ~after).to_numpy()
 
     # sanity check: is_lws implies before; is_target_return == on_target & after exactly; and
@@ -133,13 +127,14 @@ This is a one-time frozen snapshot, not a live view of the pipeline - see the "E
 | `identification_actions` | {[a.name for a in IDENTIFICATION_ACTIONS]} |
 | `min_gaze_coverage` | {MIN_GAZE_COVERAGE} |
 | `min_fixation_rate` | {MIN_FIXATION_RATE} |
-| `min_ms_before_trial_end` (LWS only) | {MIN_MS_BEFORE_TRIAL_END} |
-| `min_fixations_from_strip` (LWS only) | {MIN_FIXATIONS_FROM_STRIP} |
+| `min_ms_before_trial_end` (LWS only, live from pipeline.config, not pinned) | {pcfg.DEFAULT_MIN_MS_BEFORE_TRIAL_END} |
+| `min_fixations_from_strip` (LWS only, live from pipeline.config, not pinned) | {pcfg.DEFAULT_MIN_FIXATIONS_FROM_STRIP} |
 | `drop_bad_eye` | True |
 | `drop_outliers` | False (outlier-flagged events are kept in; filter via `is_outlier`/`outlier_reasons` yourself) |
 
-`is_lws`/`is_target_return`/`is_identification` are computed independent of trial validity (see CODE_REVIEW.md L8) -
-they include visits from invalid trials. Use `metadata.is_valid_trial` yourself if you want to exclude those.
+`is_lws`/`is_target_return`/`is_identification` do not depend on trial validity (event-level and trial-level
+criteria are decoupled, CODE_REVIEW.md L8) - they include visits from invalid trials. Use `metadata.is_valid_trial`
+yourself if you want to exclude those.
 
 ## Row counts
 
