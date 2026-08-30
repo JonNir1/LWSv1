@@ -1,6 +1,6 @@
 # Data snapshot provenance
 
-Built 2026-08-19 from LWSv1 commit `e4ffce795199987676b8190c8b001dd1d48bd75e`, by `thesis/scripts/build_snapshot.py`.
+Built 2026-08-30 from LWSv1 commit `22f0000d0b5f1f497c5056f93d9a58949fa55c20`, by `thesis/scripts/build_snapshot.py`.
 
 This is a one-time frozen snapshot, not a live view of the pipeline - see the "Existing Data" section of
 `thesis/research_questions_and_analysis_plan.md` for why, and what that means if the pipeline changes later.
@@ -27,14 +27,14 @@ yourself if you want to exclude those.
 
 | table | rows |
 | --- | --- |
-| icons | 291420 |
-| eye_movements | 285286 |
-| identifications | 3674 |
-| visits | 6964 |
-| metadata | 1619 |
+| icons | 302220 |
+| eye_movements | 295887 |
+| identifications | 3808 |
+| visits | 7246 |
+| metadata | 1679 |
 
-`is_lws`: 1982 visits. `is_target_return`: 1763 visits.
-`is_identification`: 2683 visits.
-`is_valid_trial`: 1316/1619 trials.
+`is_lws`: 2041 visits. `is_target_return`: 1863 visits.
+`is_identification`: 2774 visits.
+`is_valid_trial`: 1374/1679 trials.
 
 To regenerate: re-run `python thesis/scripts/build_snapshot.py` from the repo root, in the main checkout's venv.
