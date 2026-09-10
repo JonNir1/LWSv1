@@ -254,7 +254,7 @@ one to use live in `compare_fvf_types.ipynb`, not the module docstring), `thresh
 FVF-conditioned hit/FA-rate denominator, `CODE_REVIEW.md` T1).
 Stage-3 threshold notebooks (`_determine_fixation_rate`, `_determine_fixs_to_strip`, `_determine_time_to_trial_end`)
 live in `pipeline/stage3_classify/`.
-`__old__subject_comparisons/` is superseded, `_publications_/` holds figure notebooks, `plgrnd2.py` is a scratchpad.
+`_publications_/` holds figure notebooks, `plgrnd2.py` is a scratchpad.
 
 `visualizer/` renders a trial's raw/processed data as images or video for inspection, not analysis: `_colors.py`
 and `_filter.py` are shared helpers; `_stimulus.py` draws the stimulus with target markings colored by
