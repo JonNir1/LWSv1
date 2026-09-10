@@ -16,7 +16,7 @@ Severity:
 | **Low** | Style, dead code, tooling, documentation. |
 
 Verification: `tests/` encodes findings as executable claims. Reproduce with `pytest tests/ -q` from repo root
-(venv at the main checkout root). Current: **185 passed**, 14 files, 0 failures/xfail (checked 2026-08-19).
+(venv at the main checkout root). Current: **194 passed**, 15 files, 0 failures/xfail (checked 2026-09-10).
 
 ---
 
