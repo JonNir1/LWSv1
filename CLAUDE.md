@@ -240,11 +240,14 @@ corrections), A', and F1 per subject-trial.
 
 `analysis/helpers/visualizations/funnel/size_and_proportion.py` computes step sizes for funnel visualization.
 
-Analysis lives in notebooks at `analysis/*.ipynb` (`hit_rate`, `time_on_task`, `time_in_trial`,
-`spatial_cartesian`, `spatial_polar`, `stimulus_features`, `trial_exclusion`, `gaze_behavior`), each of
-which builds a funnel and plots it. `analysis/ssm_and_ab/` is a package, not a single notebook:
-`01_ssm_effect.ipynb`, `02_temporal_dynamics.ipynb`, `03_target_identity.ipynb` (each fits via `r_bridge.py`
-like the rest), plus a shared `ssm.py` data-prep module.
+Analysis lives in notebooks, each of which builds a funnel and plots it, grouped into subdirectories by
+shared research question: `analysis/spatiotemporal/` (`time_on_task`, `time_in_trial`, `spatial_cartesian`,
+`spatial_polar` - where/when LWS happens) and `analysis/target_predictors/` (`stimulus_features`, `hit_rate`,
+plus the `ssm_and_ab/` sub-package - what's being looked at: features, priming, identity).
+`analysis/target_predictors/ssm_and_ab/` is a package, not a single notebook: `01_ssm_effect.ipynb`,
+`02_temporal_dynamics.ipynb`, `03_target_identity.ipynb` (each fits via `r_bridge.py` like the rest), plus a
+shared `ssm.py` data-prep module. `trial_exclusion.ipynb` and `gaze_behavior.ipynb` (data-QC / an
+unimplemented stub, not a fitted model) stay directly under `analysis/`.
 `analysis/fvf/` holds the functional-visual-field work: `fvf.py` (four FVF estimators; the comparison and which
 one to use live in `compare_fvf_types.ipynb`, not the module docstring), `threshold_sweep.ipynb` (FVF vs.
 `ON_TARGET_THRESHOLD_DVA`), `array_coverage.ipynb` (% of a trial's icons within a subject's FVF),
