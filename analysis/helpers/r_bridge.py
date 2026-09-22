@@ -159,6 +159,18 @@ def gam_metrics(model: Any, label: str = "") -> dict:
     }
 
 
+def _r_na_to_float(r_value) -> float:
+    """Cast a length-1 R vector element to a Python float, mapping R's NA to nan. Needed because a bare
+    `float(r_value[0])` silently reinterprets NA's internal sentinel bit pattern (NA_integer_/NA_logical_
+    is R's C-level INT_MIN, -2147483648) as a real number instead of raising or producing nan - confirmed
+    by direct reproduction: performance::r2_nakagawa() returns R2_conditional as NA (singular fit, random
+    effect variances not computable), which came out as literally -2147483648.0 before this fix."""
+    import rpy2.robjects as ro
+    if bool(ro.r["is.na"](r_value)[0]):
+        return float("nan")
+    return float(r_value[0])
+
+
 def glmer_metrics(model: Any, label: str = "") -> dict:
     """
     Extract goodness-of-fit metrics from a fitted lme4 glmer object: AIC, BIC, log-likelihood, marginal +
@@ -179,8 +191,8 @@ def glmer_metrics(model: Any, label: str = "") -> dict:
     log_lik = float(aic_tab.rx2("logLik")[0])
 
     r2 = performance.r2_nakagawa(model)
-    r2_marginal = float(r2.rx2("R2_marginal")[0])
-    r2_conditional = float(r2.rx2("R2_conditional")[0])
+    r2_marginal = _r_na_to_float(r2.rx2("R2_marginal"))
+    r2_conditional = _r_na_to_float(r2.rx2("R2_conditional"))
 
     coef_table = r_summary.rx2("coefficients")
     with (ro.default_converter + pandas2ri.converter).context():
