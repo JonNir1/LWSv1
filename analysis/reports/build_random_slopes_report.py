@@ -161,7 +161,9 @@ def render_bayes_family(title: str, flat_name: Optional[str], slope_name: str, s
             continue
         n_div = int(idata.sample_stats["diverging"].sum())
         rate_div = float(idata.sample_stats["diverging"].data.mean())
-        summary = az.summary(idata, var_names=["Intercept", "_sigma"], filter_vars="like")
+        # population-level terms + group-level SDs; not the per-subject/per-trial deviations (names containing "|" without "_sigma")
+        shown = [v for v in idata.posterior.data_vars if "|" not in v or v.endswith("_sigma")]
+        summary = az.summary(idata, var_names=shown)
         n_high_rhat = int((summary["r_hat"] > 1.01).sum())
         blocks.append(f"""
         <p><b>{label}:</b>
