@@ -8,6 +8,7 @@ suite - mirroring the `output_dir`/`stimuli_dir` skip-when-unavailable conventio
 import ast
 import inspect
 import pathlib
+import pickle
 import re
 
 import numpy as np
@@ -193,3 +194,6 @@ class TestRpy2Integration:
         assert metrics["n"] == len(synthetic_binary_data)
         assert isinstance(metrics["coefficients"], pd.DataFrame)
         assert "term" in metrics["coefficients"].columns
+        assert set(metrics["random_effects"].columns) == {"grp", "var1", "var2", "sd_or_corr"}
+        assert "subject" in metrics["random_effects"]["grp"].tolist()
+        pickle.dumps(metrics)

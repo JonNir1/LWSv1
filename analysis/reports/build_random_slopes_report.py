@@ -92,6 +92,21 @@ def _load_idata(name: str) -> Optional[Any]:
         return az.from_netcdf(path)
 
 
+REFIT_NOTE = '<p class="missing">Random-effect SDs: not available - requires a re-fit (~9 hours).</p>'
+
+
+def _random_effects_block(flat: dict, slope: dict) -> str:
+    if "random_effects" not in flat or "random_effects" not in slope:
+        return REFIT_NOTE
+    blocks = []
+    for label, m in (("flat", flat), ("flat+slope", slope)):
+        re = m["random_effects"].copy()
+        re["kind"] = re["var2"].map(lambda v: "correlation" if v else "SD")
+        re = re.drop(columns="var2").rename(columns={"grp": "group", "var1": "term", "sd_or_corr": "value"})
+        blocks.append(f"<p><b>Random effects, {label}:</b></p>{re[['group', 'term', 'kind', 'value']].style.format(precision=4, na_rep='').hide(axis='index').to_html()}")
+    return "".join(blocks)
+
+
 def render_glmm_family(title: str, cache_name: str, flat_key: str, slope_key: str) -> str:
     data = _load_pickle(cache_name)
     if data is None or flat_key not in data or slope_key not in data:
@@ -117,6 +132,7 @@ def render_glmm_family(title: str, cache_name: str, flat_key: str, slope_key: st
     </p>
     <p>AIC delta = {comparison['aic_delta']:.1f} &nbsp; BIC delta = {comparison['bic_delta']:.1f} &nbsp; runtime delta = {runtime_str} &nbsp;
        terms with a sign/significance flip: <b>{n_flips}</b> / {len(term_diff)}</p>
+    {_random_effects_block(flat, slope)}
     {term_diff.style.apply(lambda row: ['background-color: #fff3cd' if (row['sign_flip'] or row['significance_flip']) else '' for _ in row], axis=1).format(precision=4).to_html()}
     """
 

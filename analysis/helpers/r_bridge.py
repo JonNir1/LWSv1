@@ -174,8 +174,9 @@ def _r_na_to_float(r_value) -> float:
 def glmer_metrics(model: Any, label: str = "") -> dict:
     """
     Extract goodness-of-fit metrics from a fitted lme4 glmer object: AIC, BIC, log-likelihood, marginal +
-    conditional R^2 (via performance::r2_nakagawa), the fixed-effect coefficient table, random-effect
-    variance components, and convergence status.
+    conditional R^2 (via performance::r2_nakagawa), the fixed-effect coefficient table, the
+    random-effect SDs/correlations (`random_effects`: one row per SD, `var2` set for correlations),
+    and convergence status.
     """
     setup_rpy2()
     import rpy2.robjects as ro
@@ -205,6 +206,13 @@ def glmer_metrics(model: Any, label: str = "") -> dict:
     # lme4 attaches messages to optinfo$conv$lme4$messages when something went wrong; length 0 (R NULL)
     # means clean convergence.
     ro.globalenv["rbridge_tmp_model"] = model
+    with (ro.default_converter + pandas2ri.converter).context():
+        random_effects = ro.conversion.get_conversion().rpy2py(
+            ro.r(
+                "{d <- as.data.frame(lme4::VarCorr(rbridge_tmp_model))[, c('grp', 'var1', 'var2', 'sdcor')]; "
+                "d$var1[is.na(d$var1)] <- ''; d$var2[is.na(d$var2)] <- ''; d}"  # R NA strings can't be pickled
+            )
+        ).rename(columns={"sdcor": "sd_or_corr"})
     conv_messages = ro.r("rbridge_tmp_model@optinfo$conv$lme4$messages")
     converged = conv_messages is ro.NULL or len(conv_messages) == 0
 
@@ -217,6 +225,7 @@ def glmer_metrics(model: Any, label: str = "") -> dict:
         "r2_conditional": r2_conditional,
         "n": int(ro.r["nobs"](model)[0]),
         "coefficients": coef_df,
+        "random_effects": random_effects,
         "is_singular": is_singular,
         "converged": converged,
     }
