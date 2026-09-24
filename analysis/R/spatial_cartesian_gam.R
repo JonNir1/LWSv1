@@ -20,6 +20,7 @@
 library(mgcv)
 
 K <- 8  # per *marginal* basis in te(), so the tensor holds ~K^2 basis functions
+K_SLOPE <- 6  # basis size of the per-subject (x, y) surface: 28 subjects x K_SLOPE coefficients each, kept small so the non-discretized fit stays tractable
 
 # simple_model_flat: s(subject, bs="re") only - the live baseline for the intercept-only vs.
 # intercept+slope comparison. nthreads=1: discrete=TRUE's OpenMP threading segfaults this
@@ -39,11 +40,11 @@ simple_model_flat_fit_seconds <- as.numeric(difftime(Sys.time(), t0, units = "se
 t0 <- Sys.time()
 simple_model_flat_slope <- bam(
   is_lws ~ trial_category + te(x, y, k = K, bs = "tp") + s(subject, bs = "re") +
-    s(x, y, subject, k = K, bs = "fs", xt = list(bs = "tp")),
+    s(x, y, subject, k = K_SLOPE, bs = "fs", xt = list(bs = "tp")),
   data = dat,
   family = binomial(),
   method = "fREML",
-  discrete = TRUE, nthreads = 1
+  discrete = FALSE  # mgcv: "fs smooth not suitable for discretisation with more than one metric predictor"
 )
 simple_model_flat_slope_fit_seconds <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
 

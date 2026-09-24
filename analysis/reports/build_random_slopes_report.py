@@ -80,7 +80,8 @@ def _load_pickle(cache_name: str) -> Optional[dict]:
     if not os.path.isfile(path):
         return None
     with open(path, "rb") as f:
-        return pickle.load(f)
+        data = pickle.load(f)
+    return data["metrics"] if "metrics" in data else data
 
 
 def _load_idata(name: str) -> Optional[Any]:
