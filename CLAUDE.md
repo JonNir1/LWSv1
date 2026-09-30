@@ -74,6 +74,10 @@ The mirror construct is a **target-return**: an on-target event *after* identifi
 - No `__init__.py` files or packaging metadata: **all code runs with the repo root as CWD / sys.path root**
   (`import config as cnfg`, `from analysis.helpers... import ...`). No linter config, no build step.
 - Tests: `pytest tests/ -q` from repo root (`pyproject.toml` sets `pythonpath = ["."]` and `testpaths = ["tests"]`).
+- **R/Python bridge**: notebooks that fit R models (`mgcv`, `lme4`) call `analysis/helpers/r_bridge.py::setup_rpy2()`
+  before any `rpy2`/`pymer4` import. Rtools45 is installed on this machine, so `rpy2` uses its normal init
+  path; `setup_rpy2()` still prepends R's DLL directory to `PATH` (needed for Windows' `LoadLibrary` to find
+  R's compiled package DLLs) and points `.libPaths()` at this machine's package library.
 
 ## Commands
 
@@ -95,14 +99,11 @@ Run tests:
 pytest tests/ -q
 ```
 
-Fit a GAM (from repo root; the scripts use `file.path(\"analysis\", \"R\", ...)` relative paths):
-
-```bash
-Rscript analysis/R/time_on_task_gam.R
-```
-
-The R scripts read `analysis/R/funnel_results.csv` (gitignored, exported by hand from a notebook after building a
-funnel) and write `*_predictions.csv` back, which notebooks then read to overlay model estimates on plotly figures.
+Every `analysis/R/*_gam.R` / `*_glmm.R` script is sourced via rpy2, not run standalone: its notebook calls
+`setup_rpy2()`, hands data over in-memory via `r_bridge.py::to_r_dataframe()`, then `source_r()`s the
+script, which expects `dat` to already exist in the R global environment. Re-run the notebook to refit;
+there's no CSV to inspect, and no `Rscript ...` command to run by hand - that CSV+`Rscript` pattern was
+retired repo-wide (the `fvf_*_gam.R` scripts were the last holdouts).
 
 ## Architecture
 
@@ -239,8 +240,14 @@ corrections), A', and F1 per subject-trial.
 
 `analysis/helpers/visualizations/funnel/size_and_proportion.py` computes step sizes for funnel visualization.
 
-Analysis lives in notebooks at `analysis/*.ipynb` (`hit_rate`, `time_on_task`, `time_in_trial`, `spatial_effects`,
-`stimulus_features`, `trial_exclusion`, `gaze_behavior`, `ssm_and_ab`), each of which builds a funnel and plots it.
+Analysis lives in notebooks, each of which builds a funnel and plots it, grouped into subdirectories by
+shared research question: `analysis/spatiotemporal/` (`time_on_task`, `time_in_trial`, `spatial_cartesian`,
+`spatial_polar` - where/when LWS happens) and `analysis/target_predictors/` (`stimulus_features`, `hit_rate`,
+plus the `ssm_and_ab/` sub-package - what's being looked at: features, priming, identity).
+`analysis/target_predictors/ssm_and_ab/` is a package, not a single notebook: `01_ssm_effect.ipynb`,
+`02_temporal_dynamics.ipynb`, `03_target_identity.ipynb` (each fits via `r_bridge.py` like the rest), plus a
+shared `ssm.py` data-prep module. `trial_exclusion.ipynb` and `gaze_behavior.ipynb` (data-QC / an
+unimplemented stub, not a fitted model) stay directly under `analysis/`.
 `analysis/fvf/` holds the functional-visual-field work: `fvf.py` (four FVF estimators; the comparison and which
 one to use live in `compare_fvf_types.ipynb`, not the module docstring), `threshold_sweep.ipynb` (FVF vs.
 `ON_TARGET_THRESHOLD_DVA`), `array_coverage.ipynb` (% of a trial's icons within a subject's FVF),
@@ -250,7 +257,7 @@ one to use live in `compare_fvf_types.ipynb`, not the module docstring), `thresh
 FVF-conditioned hit/FA-rate denominator, `CODE_REVIEW.md` T1).
 Stage-3 threshold notebooks (`_determine_fixation_rate`, `_determine_fixs_to_strip`, `_determine_time_to_trial_end`)
 live in `pipeline/stage3_classify/`.
-`__old__subject_comparisons/` is superseded, `_publications_/` holds figure notebooks, `plgrnd2.py` is a scratchpad.
+`_publications_/` holds figure notebooks, `plgrnd2.py` is a scratchpad.
 
 `visualizer/` renders a trial's raw/processed data as images or video for inspection, not analysis: `_colors.py`
 and `_filter.py` are shared helpers; `_stimulus.py` draws the stimulus with target markings colored by
