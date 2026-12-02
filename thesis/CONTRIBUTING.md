@@ -57,11 +57,20 @@ gh pr create --repo JonNir1/LWSv1 --base bsc-thesis --head <your-github-username
 
 ## What you may change
 
-**Your area:** everything under `thesis/` that is not listed below, plus new files for your own analyses. Put new
-analysis code (modules, notebooks) under `thesis/analysis/` unless you agreed on another location.
+**Your area, and where things go.** The maintainer promotes reviewed work from `bsc-thesis` to `dev` by cherry-picking
+your commits, so anything meant for `dev` must already sit at its final location. Choose where each file goes:
+
+| What | Where | Reaches `dev`? |
+| --- | --- | --- |
+| Analyses (modules, notebooks) that may become part of the lab's code | a **new** directory `analysis/<topic>/` | possibly, after review |
+| Tests for those modules | **new** files `tests/test_<module>.py` (never edit existing test files) | together with the module |
+| Thesis-only material (writing, drafts, scratch work, anything specific to your thesis) | `thesis/` (outside the maintainer-owned files below) | never |
+
+Keep each topic's promotable files in one PR, so the maintainer can take them as a unit. A PR should not mix promotable
+files with thesis-only ones. If you are unsure which category something belongs to, ask.
 
 **Read-only unless agreed beforehand** (importing from them is fine, editing is not): `pipeline/`, `data_models/`,
-`config.py`, `constants.py`, `utils/`, `visualizer/`, `tests/` for those modules, existing notebooks and helpers under
+`config.py`, `constants.py`, `utils/`, `visualizer/`, existing files in `tests/`, existing notebooks and helpers under
 `analysis/`, `_publications_/`, `CLAUDE.md`, `CODE_REVIEW.md`, `README.md`, `plans.md`, `.gitignore`, `pyproject.toml`.
 
 **Maintainer-owned inside `thesis/`:** `thesis/scripts/` (data snapshot scripts and loader), `thesis/data_snapshot/PROVENANCE.md`,
@@ -94,8 +103,9 @@ yourself: describe it in a draft PR or message the maintainer. The repository ha
 - Python style: type hints on function arguments and return values, return early instead of nested `else`, few and short
   inline comments, `plotly` for figures. Column and key names come from `constants.py` (`cnst.X`) where a constant exists.
 - Tests are for **shared, reusable module code only**, never for notebooks or one-off analyses. They must be
-  self-contained (small synthetic DataFrames or `tmp_path`), and never read real data. Extend an existing test rather than
-  adding a near-duplicate. Keep new tests few and purposeful (rule of thumb: at most ~10 per PR, one-line justification each).
+  self-contained (small synthetic DataFrames or `tmp_path`), and never read real data. They go in new `tests/test_<module>.py`
+  files; extend your own test file rather than adding a near-duplicate. Keep new tests few and purposeful (rule of thumb: at
+  most ~10 per PR, one-line justification each).
 - Run the tests for what you touched (`pytest tests/test_<module>.py`) before opening a PR, and say what you ran.
 - Need a new dependency? Do not add it to `pyproject.toml`. List it in the PR description.
 
@@ -123,6 +133,7 @@ and anything that depends on a single subject or on one-sided testing.)
 - [ ] Rebased on the latest `upstream/bsc-thesis`, no merge commits
 - [ ] One topic, small atomic commits
 - [ ] Only touched my area (exceptions listed above, with reasons)
+- [ ] Promotable files (`analysis/<topic>/`, new `tests/` files) are not mixed with thesis-only files
 - [ ] No data files, no notebook outputs
 - [ ] Tests for shared code added or updated (synthetic data only); ran: ...
 - [ ] New dependencies, if any, listed
