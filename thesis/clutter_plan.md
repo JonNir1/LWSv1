@@ -102,7 +102,9 @@ Then test the subjects' slopes against 0 with a Wilcoxon signed-rank test (`scip
 
 - Use `statsmodels`, not `scikit-learn`, which regularizes by default and would shrink the slopes.
 - The intercept is added automatically.
-- Include a subject only with at least 10 misses and 10 identifications on first visits. Report who is excluded.
+- Include a subject only with a minimum of `k` first-visit misses and `m` first-visit identifications. You choose `k`
+  and `m`: look at the counts per subject (not at clutter), fix the values before fitting, justify them, and report
+  who is excluded.
 - The two primary tests are all-icons and same-category at $R$ = 3.5. Correct them with Holm.
 - Report the median slope (and as an odds ratio per extra neighbour), its spread, and the number of subjects with a
   positive slope.
