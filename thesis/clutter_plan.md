@@ -20,6 +20,12 @@ The target itself is never counted. $R$ is fixed in advance:
 | 7 | sensitivity | about 34 icons, so it is closer to "global density and position" than to local clutter |
 | 1.75 | not used | same-category counts are almost always 0 |
 
+## Trials
+
+Use valid trials only (`metadata.is_valid_trial`), and **exclude grayscale** (`metadata.trial_category == "BW"`).
+Grayscale is known to increase LWS probability and to interact with target category. This applies to every step
+below, including the artifact controls.
+
 ## Computing Clutter
 
 No new preprocessing is needed. You need `icons`, `visits` and `metadata`.
@@ -74,10 +80,9 @@ cannot explain anything.
 
 The unit of analysis is a target in a trial.
 
-1. Keep valid trials only (`metadata.is_valid_trial`).
-2. For each `(subject, trial, target)`, take the **first** visit (smallest `start_time` in `visits`).
-3. Code it: `first_visit_is_lws = 1` if `is_lws`, `0` if `is_identification`.
-4. Drop targets whose first visit is neither. Do **not** move on to the next visit. Count how many were dropped and
+1. For each `(subject, trial, target)`, take the **first** visit (smallest `start_time` in `visits`).
+2. Code it: `first_visit_is_lws = 1` if `is_lws`, `0` if `is_identification`.
+3. Drop targets whose first visit is neither. Do **not** move on to the next visit. Count how many were dropped and
    why, as far as you can tell.
 
 Report the number of targets per subject, how many were missed or identified on the first visit, and how many were
