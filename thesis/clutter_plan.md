@@ -58,23 +58,16 @@ This test asks whether the clutter **subjects were exposed to** differs between 
 **stimuli** differ, compare the distinct target positions instead (one row per position, one nominal `px2deg`).
 There the groups are independent, and Kruskal-Wallis is appropriate.
 
-### 1b. Is clutter confounded with position?
-
-Targets near the edge of the array have fewer neighbours, and may also be searched differently. For each target,
-compute its distance from the nearest edge of the icon grid, and report its correlation with each clutter measure.
-
-### 1c. What does the predictor look like?
+### 1b. What does the predictor look like?
 
 Plot histograms of the counts (all / same category, both radii). Note the spread: a predictor that barely varies
 cannot explain anything.
 
 ### What to do with the results
 
-- **Category:** same-category counts appear to differ somewhat between categories. So for the same-category measure,
-  subtract from each count the mean count of that target category (per subject). Do the same for all-icons if 1a
-  shows a difference there.
-- **Position:** if the correlation in 1b is substantial, add the border distance as a covariate in a sensitivity
-  analysis.
+Same-category counts appear to differ somewhat between categories. So for the same-category measure, subtract from
+each count the mean count of that target category (per subject). Do the same for all-icons if 1a shows a difference
+there.
 
 ## Step 2: Outcome
 
