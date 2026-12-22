@@ -102,6 +102,21 @@ Then test the subjects' slopes against 0 with a Wilcoxon signed-rank test (`scip
 - Report the median slope (and as an odds ratio per extra neighbour), its spread, and the number of subjects with a
   positive slope.
 
+### Secondary: is it similarity that matters?
+
+For each subject, put both counts in one model, where `n_other` counts the neighbours from all *other* categories:
+
+```python
+smf.logit("first_visit_is_lws ~ n_same + n_other", data=subject_df).fit()
+```
+
+- The `n_same` slope is the effect of one more same-category neighbour, holding the others fixed, and likewise for
+  `n_other`.
+- Centre `n_same` within target category, as in Step 1.
+- Test each set of slopes against 0, and compare the two with a paired Wilcoxon signed-rank test. Correct these
+  three tests with Holm.
+- This model has one more parameter than the primary one, so check that your `k` and `m` are still enough.
+
 ### Robustness: missed vs. identified
 
 For each subject, average the clutter of targets missed on the first visit and of targets identified on it. Compare
@@ -110,7 +125,7 @@ suspicious of the regression.
 
 ### Sensitivity
 
-Repeat both analyses at $R$ = 7 and report the results, whatever they are.
+Repeat all three analyses at $R$ = 7 and report the results, whatever they are.
 
 ### Figure
 
@@ -121,15 +136,13 @@ Mean proportion of first-visit misses per clutter level, averaged across subject
 1. Compute clutter and verify it by eye.
 2. Artifact controls (Step 1). Discuss them with me before looking at the outcome.
 3. Build the outcome table (Step 2) and describe it.
-4. Primary, robustness and sensitivity analyses.
+4. Primary, secondary, robustness and sensitivity analyses.
 5. Write-up.
 
 A null result is a valid result. Don't change $R$ or the definitions until something becomes significant.
 
 ## Open Ends (optional)
 
-- **Is it similarity that matters?** Put both counts in one model: `first_visit_is_lws ~ n_same + n_other`, and compare
-  the two slopes.
 - **Finding vs. recognizing:** does clutter affect whether a target is visited at all, or how soon?
 - **Persistence:** how many LWS visits precede identification? Describe never-identified targets separately.
 - Weight neighbours by their distance, or measure visual rather than semantic similarity.
