@@ -102,6 +102,16 @@ class TestTrialBoundaries:
         gaze = align([Trg.STIMULUS_ON, Trg.STIMULUS_OFF], with_block=False)
         assert gaze["trial"].dropna().unique().tolist() == [1]
 
+    def test_repeated_block_codes_are_counted_in_order(self):
+        """Block codes alternate within a session, so a repeated code starts a new block."""
+        trial = [Trg.STIMULUS_ON, Trg.STIMULUS_OFF]
+        codes = [*trial, Trg.BLOCK_1, *trial, Trg.BLOCK_2, *trial, Trg.BLOCK_1, *trial, Trg.BLOCK_2, *trial]
+        gaze = align(codes, with_block=False)
+        blocks = gaze.dropna(subset="trial").groupby("trial")["block"].first()
+        assert blocks.index.tolist() == [1, 2, 3, 4, 5]
+        assert pd.isna(blocks[1]), "a trial before the first block trigger has no block"
+        assert blocks.loc[2:].tolist() == [1, 2, 3, 4]
+
     def test_balanced(self):
         gaze = align([Trg.NULL, Trg.STIMULUS_ON, Trg.NULL, Trg.STIMULUS_OFF, Trg.NULL])
         assert gaze["trial"].dropna().unique().tolist() == [1]
