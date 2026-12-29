@@ -86,19 +86,13 @@ def parse_triggers_and_gaze(triggers_path, gaze_path) -> (pd.DataFrame, pd.DataF
 
 def _assign_block_numbers(trigs: pd.Series) -> pd.Series:
     """
-    Assign a block number to each sample, starting at the first trigger of each block and running to the end of the
-    recording (a later block trigger overwrites it). Samples before the first block trigger are NA.
+    Assign a block number to each sample by counting block triggers in order. Samples before the first one are NA.
+
+    The number encoded in the trigger code is not used: codes repeat within a session (101, 102, 101, 102, ...).
     """
-    blocks = pd.Series(np.nan, index=trigs.index)
-    for trg in _ExperimentTriggerEnum:
-        if not trg.name.startswith("BLOCK_"):
-            continue
-        is_block_start = trigs.eq(trg)
-        if not is_block_start.any():
-            continue
-        first_pos = int(np.flatnonzero(is_block_start.to_numpy())[0])
-        blocks.iloc[first_pos:] = int(trg.name.split("_")[-1])
-    return blocks.astype('Int64')
+    block_codes = [trg for trg in _ExperimentTriggerEnum if trg.name.startswith("BLOCK_")]
+    blocks = trigs.isin(block_codes).cumsum()
+    return blocks.where(blocks > 0).astype('Int64')
 
 
 def _is_between_triggers(
