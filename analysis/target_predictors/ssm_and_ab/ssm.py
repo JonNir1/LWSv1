@@ -56,6 +56,14 @@ def classify_visit(row: pd.Series, hits: pd.DataFrame) -> VisitType:
     return VisitType.OTHER
 
 
+def drop_target_returns(funnel: pd.DataFrame) -> pd.DataFrame:
+    """
+    Returns to an already-identified target can never be LWS and only occur after a hit, so keeping them
+    deflates every post-hit LWS rate. Identification visits are kept (as not LWS).
+    """
+    return funnel.loc[funnel["visit_type"] != VisitType.TARGET_RETURN].reset_index(drop=True)
+
+
 def enrich_funnel_with_history(
         funnel: pd.DataFrame,
         hits: pd.DataFrame,
@@ -255,7 +263,7 @@ def build_hits_table(data: DataStore) -> pd.DataFrame:
 def load_ssm_funnel(**load_kwargs) -> tuple[DataStore, pd.DataFrame, pd.DataFrame]:
     """
     Base table for every SSM/AB notebook: valid-trial LWS visits, enriched with hit history and
-    `visit_type`. Single-target trials are kept - they always have `num_targets_found_before == 0`, so they
+    `visit_type`, without returns to already-identified targets. Single-target trials are kept - they always have `num_targets_found_before == 0`, so they
     can't inform a prior-hit *contrast*, but they're valid data for the "no prior hit" baseline itself, and
     dropping them would only shrink that baseline's precision for no benefit.
 
@@ -279,27 +287,22 @@ def load_ssm_funnel(**load_kwargs) -> tuple[DataStore, pd.DataFrame, pd.DataFram
     funnel_results = enrich_funnel_with_history(funnel_results, hits, data.fixations)
     funnel_results["visit_type"] = funnel_results.apply(lambda row: classify_visit(row, hits), axis=1)
 
-    return data, funnel_results, hits
+    return data, drop_target_returns(funnel_results), hits
 
 
 def add_ssm_predictors(df: pd.DataFrame, hits: pd.DataFrame) -> pd.DataFrame:
     """
-    Adds `any_prior_hit` (Q1: was *any* other target already identified in this trial before this visit
-    started), `same_icon_as_last_hit` (does this visit's target occupy the exact same array position -
-    `target`/icon id - as the most recently identified one; if so, this visit necessarily *is* that same
-    target, i.e. `VisitType.TARGET_RETURN`, structurally never LWS), and `same_exemplar_as_last_hit` (Q5:
-    is this visit's target the same underlying image - `sub_path` - as the most recently identified target,
-    while sitting at a *different* array position; a target's exact image can appear at up to two positions
-    in a trial, and this is the genuinely interesting "same visual target, missed at its other location"
-    case - conflating it with `same_icon_as_last_hit` was an earlier bug, see the plan doc / git history).
+    Adds `any_prior_hit` (Q1: was any target already identified in this trial before this visit started) and
+    `same_exemplar_as_last_hit` (Q5: is this visit's target the same image, `sub_path`, as the most recently
+    identified one). Expects returns to be dropped, so a match is always at a different array position.
     """
     result = df.copy()
     result["any_prior_hit"] = result["num_targets_found_before"] > 0
 
     # see enrich_funnel_with_history's comment: merge_asof needs the "on" column sorted globally, not
     # group-then-on, even with `by` given.
-    hits_for_asof = hits[["subject", "trial", "time", "target", "sub_path"]].rename(
-        columns={"time": "_last_hit_time", "target": "_last_hit_target", "sub_path": "_last_hit_sub_path"}
+    hits_for_asof = hits[["subject", "trial", "time", "sub_path"]].rename(
+        columns={"time": "_last_hit_time", "sub_path": "_last_hit_sub_path"}
     ).sort_values("_last_hit_time")
     merged = pd.merge_asof(
         result.sort_values("start_time"),
@@ -309,18 +312,13 @@ def add_ssm_predictors(df: pd.DataFrame, hits: pd.DataFrame) -> pd.DataFrame:
         right_on="_last_hit_time",
         direction="backward",
     )
-    merged["same_icon_as_last_hit"] = np.where(
-        merged["_last_hit_time"].notna(),
-        merged["target"] == merged["_last_hit_target"],
-        False,
-    )
     merged["same_exemplar_as_last_hit"] = np.where(
-        merged["_last_hit_time"].notna() & ~merged["same_icon_as_last_hit"],
+        merged["_last_hit_time"].notna(),
         merged["sub_path"].astype(str) == merged["_last_hit_sub_path"].astype(str),
         False,
     )
     return (
-        merged.drop(columns=["_last_hit_time", "_last_hit_target", "_last_hit_sub_path"])
+        merged.drop(columns=["_last_hit_time", "_last_hit_sub_path"])
         .sort_values(["subject", "trial", "eye", "start_time"])
         .reset_index(drop=True)
     )

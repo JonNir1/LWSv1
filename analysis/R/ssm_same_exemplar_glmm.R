@@ -2,10 +2,8 @@
 #'
 #' Sourced via rpy2 (analysis/helpers/r_bridge.py::source_r), not run via Rscript - no CSV I/O here. The
 #' caller builds `dat` (subject, trial, trial_category, same_exemplar_as_last_hit, is_lws), restricted to
-#' `num_targets_found_before > 0` AND `same_icon_as_last_hit == FALSE` (a target's exact image/`sub_path`
-#' can appear at up to two array positions in a trial; a visit to the *literal same position* as the most
-#' recent hit is a `VisitType.TARGET_RETURN` and structurally never LWS, so it's excluded rather than
-#' analyzed as if it were a "same" case - see `ssm.py::add_ssm_predictors`), via
+#' `num_targets_found_before > 0`. Returns to identified targets are already dropped by ssm.py, so a
+#' `same_exemplar_as_last_hit` match is always at a different array position. Passed in via
 #' r_bridge.py::to_r_dataframe() before sourcing this file. `trial` is a real column, so lme4's native
 #' `(1 | subject/trial)` shorthand needs no `trial_uid` workaround.
 #'
