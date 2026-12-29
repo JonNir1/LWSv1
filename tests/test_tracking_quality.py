@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from analysis.tracking_quality import metrics
+from analysis.tracking_quality import accuracy, metrics
 from analysis.tracking_quality.build import window_masks
 from analysis.tracking_quality.raw_samples import load_subject_samples, marker_visible
 
@@ -39,6 +39,33 @@ def test_windows_are_anchored_to_trial_onset_and_end():
     masks = window_masks(t, duration=8000)
     assert t[masks["first"]].tolist() == [0, 1000, 2000, 3000, 4000]
     assert t[masks["last"]].tolist() == [3000, 4000, 5000, 6000, 7000, 8000]
+
+
+def test_icon_offset_recovers_a_known_shift_pooled_over_trials():
+    rng = np.random.default_rng(0)
+    shifts, surface = accuracy.shift_grid(), 0
+    for _trial in range(2):
+        grid = np.array([(c, r) for c in range(8) for r in range(6)]) * 76.0
+        icons = grid + rng.uniform(-30, 30, grid.shape)
+        fixations = icons[rng.choice(len(icons), 25)] + [12, -20] + rng.normal(0, 3, (25, 2))
+        surface = surface + accuracy.score_surface(fixations, icons, shifts)
+    dx, dy, at_edge = accuracy.best_shift(surface, shifts)
+    assert (dx, dy, at_edge) == (pytest.approx(12, abs=2), pytest.approx(-20, abs=2), False)
+
+
+def test_mark_offset_uses_gaze_before_the_press_and_flags_first_mark():
+    t = np.arange(0, 1000, 10, dtype=float)
+    visible = ((t >= 300) & (t < 400)) | (t >= 700)
+    x = np.where(visible, 500.0, 110.0)     # gaze jumps to the marker once it is shown
+    trial = pd.DataFrame({"t": t, "marker_visible": visible, "left_x": x, "left_y": 100.0,
+                          "right_x": np.nan, "right_y": np.nan})
+    fixations = pd.DataFrame({"eye": "left", "start_time": [0, 500], "end_time": [450, 990]})
+    targets = pd.DataFrame({"icon": ["icon3"], "x": [100.0], "y": [100.0]})
+
+    rows = [r for r in accuracy.mark_offsets(trial, fixations, targets, px2deg=0.1) if r["eye"] == "left"]
+
+    assert [r["dx"] for r in rows] == pytest.approx([1.0, 1.0])
+    assert [r["is_first_on_target"] for r in rows] == [True, False]
 
 
 def test_dropped_samples_from_timestamp_gaps():
