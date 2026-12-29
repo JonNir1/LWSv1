@@ -12,6 +12,11 @@
 #' (subject, trial, trial_category, trial_uid, x, y, is_lws) in R via r_bridge.py::to_r_dataframe() before
 #' sourcing this file, and reads `model_flat`/`model_nested` back out afterward via
 #' r_bridge.py::get_r_object().
+#'
+#' model_flat_slope adds a by-subject random slope for every fixed-effect term (full maximal, per the
+#' project decision to retire the nested-RE comparison in favor of intercept-only vs. intercept+slope) -
+#' (1 + trial_category + log_r + sin_theta + cos_theta | subject). The nested models below are kept for
+#' the record but are no longer the live comparison; see the notebook's retired-models appendix.
 
 
 library(lme4)
@@ -27,19 +32,42 @@ dat$cos_theta <- cos(theta_rad)
 
 GLMER_CONTROL <- glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
 
-# M10 severity audit: model_flat is the "ill-conceived" model - (1|subject) only, even though the unit of
-# observation is a visit, and visits nest within trial within subject.
+# model_flat: (1|subject) only - the live baseline for the intercept-only vs. intercept+slope comparison.
+t0 <- Sys.time()
 model_flat <- glmer(
   is_lws ~ trial_category + log_r + sin_theta + cos_theta + (1 | subject),
   data = dat,
   family = binomial(),
   control = GLMER_CONTROL
 )
+model_flat_fit_seconds <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+
+# model_flat_slope: full-maximal by-subject random slopes, matching every fixed-effect term above.
+t0 <- Sys.time()
+model_flat_slope <- glmer(
+  is_lws ~ trial_category + log_r + sin_theta + cos_theta +
+    (1 + trial_category + log_r + sin_theta + cos_theta | subject),
+  data = dat,
+  family = binomial(),
+  control = GLMER_CONTROL
+)
+model_flat_slope_fit_seconds <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
+
+# === Retired: superseded by flat+slope models above (see the notebook's retired-models appendix) ===
 
 # CODE_REVIEW.md M10, fixed via lme4's native nested-random-effect shorthand: (1 | subject/trial) builds
 # the subject:trial interaction internally, absorbing the visit-within-trial-within-subject nesting.
 model_nested <- glmer(
   is_lws ~ trial_category + log_r + sin_theta + cos_theta + (1 | subject/trial),
+  data = dat,
+  family = binomial(),
+  control = GLMER_CONTROL
+)
+
+# Earlier random-slopes pilot: a by-subject slope for log_r only, layered onto model_nested's structure -
+# superseded by the full-maximal model_flat_slope above.
+model_nested_slope <- glmer(
+  is_lws ~ trial_category + log_r + sin_theta + cos_theta + (1 + log_r | subject) + (1 | subject:trial),
   data = dat,
   family = binomial(),
   control = GLMER_CONTROL
