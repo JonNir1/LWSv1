@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from analysis.tracking_quality import metrics
+from analysis.tracking_quality.build import window_masks
 from analysis.tracking_quality.raw_samples import load_subject_samples, marker_visible
 
 
@@ -33,6 +34,13 @@ def test_rms_bridges_neither_gaps_nor_fixations():
     assert rms == pytest.approx(1.0)
 
 
+def test_windows_are_anchored_to_trial_onset_and_end():
+    t = np.arange(0, 8001, 1000, dtype=float)
+    masks = window_masks(t, duration=8000)
+    assert t[masks["first"]].tolist() == [0, 1000, 2000, 3000, 4000]
+    assert t[masks["last"]].tolist() == [3000, 4000, 5000, 6000, 7000, 8000]
+
+
 def test_dropped_samples_from_timestamp_gaps():
     hw_time = np.array([0, 1666, 3332, 8330, 9996], dtype=float)
     assert metrics.missing_before(hw_time, 1666).tolist() == [0, 0, 0, 2, 0]
@@ -56,14 +64,14 @@ def _gaze_row(time: int) -> dict:
 def test_loader_numbers_trials_and_zeroes_time(tmp_path):
     gaze_path, triggers_path = tmp_path / "gaze.txt", tmp_path / "triggers.txt"
     pd.DataFrame([_gaze_row(t) for t in range(100, 130, 2)]).to_csv(gaze_path, sep="\t", index=False)
-    pd.DataFrame(
-        {"ClockTime": [99, 104, 110, 116, 120], "BioSemiCode": [101, 15, 16, 15, 16]}
+    pd.DataFrame(      # the same block code twice: blocks count occurrences, not codes
+        {"ClockTime": [99, 104, 110, 114, 116, 120], "BioSemiCode": [101, 15, 16, 101, 15, 16]}
     ).to_csv(triggers_path, sep="\t", index=False)
 
     samples = load_subject_samples(str(gaze_path), str(triggers_path))
 
     assert samples.groupby("trial")["t"].apply(list).to_dict() == {1: [0, 2, 4, 6], 2: [0, 2, 4]}
-    assert set(samples["block"]) == {1}
+    assert samples.groupby("trial")["block"].first().tolist() == [1, 2]
     assert samples["left_distance_cm"].iloc[0] == 65.0
     assert samples["left_trackbox_offset"].iloc[0] == 0.0
 

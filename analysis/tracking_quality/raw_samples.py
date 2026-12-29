@@ -3,6 +3,9 @@ One subject's raw gaze samples, with the head, timing and marker columns that st
 
 Parsing and trial splitting are imported from stage 1 rather than copied, so trial numbers and times match the
 pipeline's tables. The stage-1 files are deliberately not edited: they are hashed into the subject-cache key.
+
+Block numbers do *not* match stage 1: here they count block triggers in order. The trigger codes repeat across the
+experiment, so stage 1's `block` column is wrong (CODE_REVIEW.md).
 """
 from typing import Sequence
 
@@ -12,12 +15,12 @@ import pandas as pd
 import constants as cnst
 from data_models.parse.triggers_and_gaze import (
     _ExperimentTriggerEnum as Trg,
-    _assign_block_numbers,
     _is_between_triggers,
     _read_gaze,
     _read_triggers,
 )
 
+_BLOCK_CODES = [trg.value for trg in Trg if trg.name.startswith("BLOCK_")]
 EYES = (cnst.LEFT_STR, cnst.RIGHT_STR)
 _RAW_EYE_NAMES = {cnst.LEFT_STR: "LeftEye", cnst.RIGHT_STR: "RightEye"}
 _HW_TIME = "HardwareTimestamp"                      # microseconds
@@ -54,7 +57,7 @@ def load_subject_samples(gaze_path: str, triggers_path: str) -> pd.DataFrame:
     merged = pd.merge(gaze, triggers, how="outer", on=[cnst.TIME_STR])
 
     codes = merged[cnst.TRIGGER_STR]
-    merged[cnst.BLOCK_STR] = _assign_block_numbers(codes)
+    merged[cnst.BLOCK_STR] = codes.isin(_BLOCK_CODES).cumsum()
     in_trial = _is_between_triggers(codes, Trg.STIMULUS_ON, Trg.STIMULUS_OFF).to_numpy()
     starts = in_trial & ~np.r_[False, in_trial[:-1]]
     merged = merged.loc[in_trial].assign(**{cnst.TRIAL_STR: np.cumsum(starts)[in_trial]})
