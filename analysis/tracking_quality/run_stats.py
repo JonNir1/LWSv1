@@ -24,6 +24,7 @@ MARGINS = {"loss_other": 2.0, "loss_total": 2.0, "precision_rms": 0.05, "offset_
 DESCRIPTIVE = ["loss_blink", "distance_cm", "disparity_size"]     # no margin was set for these
 N_BOOT = 10_000
 MIN_BIN_SAMPLES = 500       # drops the partial last bin of a trial (a full 1 s bin holds 600 samples)
+TRIAL_SECONDS = 20          # nominal trial length; few trials run longer, so later bins are not comparable
 BAD_TRIAL_LOSS = 20.0       # the pipeline excludes trials with less than 80% gaze coverage
 SCREEN_CENTER = (cnfg.TOBII_MONITOR.width / 2, cnfg.TOBII_MONITOR.height / 2)
 
@@ -172,7 +173,7 @@ def mixed_models(tables: Dict[str, pd.DataFrame]) -> Tuple[pd.DataFrame, pd.Data
 
 
 def time_courses(tables: Dict[str, pd.DataFrame]) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    bins = tables["bins"].loc[lambda df: df["n_samples"] >= MIN_BIN_SAMPLES]
+    bins = tables["bins"].loc[lambda df: (df["n_samples"] >= MIN_BIN_SAMPLES) & (df["bin"] < TRIAL_SECONDS)]
     bins = bins.assign(t=bins["bin"] + 0.5)
     curves, slopes = [], []
     for measure in ("loss_other", "loss_total", "precision_rms", "distance_cm"):
