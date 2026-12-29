@@ -113,7 +113,7 @@ def summarize_subject(
 
     offsets: List[dict] = []
     marks: List[dict] = []
-    pooled = dict()     # (block, eye, window) -> [surface, n]
+    pooled = dict()     # (level, block, trial_pair, eye, window) -> [surface, n]; pair 0 is the whole block
     for trial_num, trial in samples.groupby("trial"):
         block = int(trial["block"].iloc[0])
         keys = {
@@ -139,14 +139,16 @@ def summarize_subject(
                 surface, n = score_surface(xy[keep & mask], icon_xy, shifts), int((keep & mask).sum())
                 eye_keys = {"eye": eye, "is_dominant": eye == dominant_eye, "window": window}
                 offsets.append(_icon_offset_row({"level": "trial", **keys, **eye_keys}, surface, n, shifts, px2deg))
-                total = pooled.setdefault((block, eye, window), [np.zeros(len(shifts)), 0])
-                total[0] += surface
-                total[1] += n
+                pair = (keys["trial_in_block"] + 1) // 2     # trials 1-2 are pair 1, 9-10 are pair 5
+                for group in (("block", block, 0), ("pair", block, pair)):
+                    total = pooled.setdefault((*group, eye, window), [np.zeros(len(shifts)), 0])
+                    total[0] += surface
+                    total[1] += n
 
-    for (block, eye, window), (surface, n) in pooled.items():
-        keys = {"level": "block", "subject": subject, "block": block, "eye": eye,
-                "is_dominant": eye == dominant_eye, "window": window}
-        offsets.append(_icon_offset_row(keys, surface, n, shifts, px2deg))
+    for (level, block, pair, eye, window), (surface, n) in pooled.items():
+        pooled_keys = {"level": level, "subject": subject, "block": block, "trial_pair": pair, "eye": eye,
+                       "is_dominant": eye == dominant_eye, "window": window}
+        offsets.append(_icon_offset_row(pooled_keys, surface, n, shifts, px2deg))
 
     marks = pd.DataFrame(marks)
     if not marks.empty:     # attach what the subject did with each mark
