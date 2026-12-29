@@ -5,6 +5,7 @@ The pure-Python tests always run. The rpy2/R-dependent tests use the `r_session`
 `conftest.py`) and skip on any machine without a working R + Rtools install, rather than failing the whole
 suite - mirroring the `output_dir`/`stimuli_dir` skip-when-unavailable convention already used here.
 """
+import ast
 import inspect
 import pathlib
 import re
@@ -105,8 +106,8 @@ class TestSourceRImplementation:
     test can safely reproduce, so this checks the implementation shape instead."""
 
     def test_reads_file_text_instead_of_calling_r_source(self):
-        code = inspect.getsource(source_r)
-        code_body = code.replace(source_r.__doc__ or "", "")  # docstring discusses source() in prose
+        func = ast.parse(inspect.getsource(source_r)).body[0]
+        code_body = "\n".join(ast.unparse(stmt) for stmt in func.body[1:])  # [0] is the docstring, naming source()
         assert ".read()" in code_body
         assert "source(" not in code_body
 
