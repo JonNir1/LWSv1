@@ -1,7 +1,41 @@
 import numpy as np
 import pandas as pd
+import pytest
 
+from analysis.tracking_quality import metrics
 from analysis.tracking_quality.raw_samples import load_subject_samples, marker_visible
+
+
+def test_loss_percentages_split_blinks_from_other_loss():
+    valid = np.array([True, False, False, True, False, True, True, True, True, True])
+    blink = np.array([False, True, True, False, False, False, False, False, False, False])
+    assert metrics.loss_percentages(valid, blink) == pytest.approx((30.0, 20.0, 10.0))
+
+
+def test_blink_duration_limits():
+    for gap, is_blink in [(4, False), (5, True), (50, True), (51, False)]:
+        valid = np.r_[True, np.zeros(gap, bool), True]
+        assert metrics.blink_mask(valid, valid, sample_ms=10).any() == is_blink
+
+
+def test_precision_of_a_known_signal_in_degrees():
+    px2deg = 0.025
+    x = np.array([0.0, 4.0] * 5) * px2deg
+    rms, sd = metrics.segment_precision(x, np.zeros(10), np.zeros(10, int), np.ones(10, bool))
+    assert (rms, sd) == pytest.approx((4 * px2deg, 2 * px2deg))
+
+
+def test_rms_bridges_neither_gaps_nor_fixations():
+    x = np.array([0.0, 1.0, 2.0, 500.0, 3.0, 4.0, 5.0, 900.0, 901.0, 902.0])
+    usable = np.arange(10) != 3
+    fix_ids = np.r_[np.zeros(7, int), np.ones(3, int)]
+    rms, _sd = metrics.segment_precision(x, np.zeros(10), fix_ids, usable)
+    assert rms == pytest.approx(1.0)
+
+
+def test_dropped_samples_from_timestamp_gaps():
+    hw_time = np.array([0, 1666, 3332, 8330, 9996], dtype=float)
+    assert metrics.missing_before(hw_time, 1666).tolist() == [0, 0, 0, 2, 0]
 
 
 def _gaze_row(time: int) -> dict:
