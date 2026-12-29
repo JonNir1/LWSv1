@@ -22,7 +22,7 @@ import config as cnfg
 from analysis.tracking_quality.build import OUTPUT_DIR, SUBJECT_DIR_PATTERN, window_masks
 from analysis.tracking_quality.raw_samples import EYES, load_subject_samples
 
-SIGMA_PX = 15           # width of the fit kernel
+SIGMA_PX = 25           # width of the fit kernel, close to the median fixation-to-icon distance (27 px)
 SEARCH_PX = 38          # half the 76 px icon spacing
 STEP_PX = 2
 ARRAY_MARGIN_PX = 38    # fixations further than this outside the icon array are ignored
