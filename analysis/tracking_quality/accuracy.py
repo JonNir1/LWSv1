@@ -152,7 +152,7 @@ def summarize_subject(
     if not marks.empty:     # attach what the subject did with each mark
         marks = pd.merge_asof(
             marks.sort_values("press_time"),
-            actions[["trial", "time", "action"]].sort_values("time"),
+            actions[["trial", "time", "action"]].astype({"time": float}).sort_values("time"),
             left_on="press_time", right_on="time", by="trial", direction="nearest", tolerance=50,
         ).drop(columns="time").sort_values(["trial", "eye", "press_time"], ignore_index=True)
     return pd.DataFrame(offsets), marks
