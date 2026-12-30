@@ -112,7 +112,8 @@ smf.logit("first_visit_is_lws ~ n_same + n_other", data=subject_df).fit()
 
 - The `n_same` slope is the effect of one more same-category neighbour, holding the others fixed, and likewise for
   `n_other`.
-- Centre `n_same` within target category, as in Step 1.
+- Centre both `n_same` and `n_other` within target category (per subject), as in Step 1. Since `n_other` is all icons
+  minus `n_same`, it can differ between categories even when the all-icons count does not.
 - Test each set of slopes against 0, and compare the two with a paired Wilcoxon signed-rank test. Correct these
   three tests with Holm.
 - This model has one more parameter than the primary one, so check that your `k` and `m` are still enough.
